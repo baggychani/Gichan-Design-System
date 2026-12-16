@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Copy, ExternalLink, Github, Moon, PanelLeft, Search, Sun, X } from 'lucide-react';
 import { DialogDemo, Workbench } from './Workbench';
-import { pages, read, route, routes, write, type Page } from './model';
+import { Navigation } from './Navigation';
+import { ScrollbarRule } from './ScrollbarRule';
+import { isScene, pages, read, route, routes, write, type Page } from './model';
 import 'pretendard/dist/web/variable/pretendardvariable.css';
 import './theme.css';
 import './layout.css';
+import './gc-scroll.css';
 
 const colors = [
   ['--accent', '강조'],
@@ -81,7 +84,8 @@ function App() {
   const timeout = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const results = routes.filter((k) =>
-    (k + ' ' + pages[k].title + ' ' + pages[k].group)
+    [k, pages[k].group, pages[k].family, pages[k].title]
+      .join(' ')
       .toLowerCase()
       .replaceAll(' ', '')
       .includes(search.toLowerCase().replaceAll(' ', '')),
@@ -149,8 +153,8 @@ function App() {
       {open && (
         <>
           <button className="shade" aria-label="메뉴 닫기" onClick={() => setOpen(false)} />
-          <aside>
-            <a className="brand" href="#delete" onClick={navigate}>
+          <aside className="gc-scroll">
+            <a className="brand" href="#delete/1" onClick={navigate}>
               <img src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
               <div>
                 <strong>Gichan</strong>Design System
@@ -180,21 +184,7 @@ function App() {
                 <kbd>/</kbd>
               )}
             </div>
-            <nav>
-              {results.map((k, i) => {
-                const { group, title, Icon } = pages[k];
-                return (
-                  <div key={k}>
-                    {(!i || pages[results[i - 1]].group !== group) && <h2>{group}</h2>}
-                    <a href={'#' + k} onClick={navigate} aria-current={page === k ? 'page' : undefined}>
-                      <Icon />
-                      {title}
-                    </a>
-                  </div>
-                );
-              })}
-              {!results.length && <p>검색 결과가 없습니다.</p>}
-            </nav>
+            <Navigation page={page} results={results} searching={!!search.trim()} navigate={navigate} />
             <a
               className="github"
               href="https://github.com/baggychani/Gichan-Design-System"
@@ -215,8 +205,16 @@ function App() {
           </button>
           <i />
           <div className="crumb">
-            {pages[page].group}
-            <span>/</span>
+            <span className="crumb-group">{pages[page].group}</span>
+            <span className="crumb-group" aria-hidden="true">
+              /
+            </span>
+            {pages[page].family && (
+              <>
+                {pages[page].family}
+                <span aria-hidden="true">/</span>
+              </>
+            )}
             <strong>{pages[page].title}</strong>
           </div>
           <button
@@ -229,8 +227,10 @@ function App() {
           </button>
         </header>
         <article>
-          {page === 'delete' || page === 'fill' ? (
+          {isScene(page) ? (
             <Workbench key={page} scene={page} notify={notify} />
+          ) : page === 'layout/scrollbar' ? (
+            <ScrollbarRule notify={notify} />
           ) : page === 'dialog' ? (
             <DialogDemo notify={notify} />
           ) : (

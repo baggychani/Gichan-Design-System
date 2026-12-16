@@ -1,7 +1,8 @@
 import { createElement, useEffect, useRef, useState } from 'react';
-import { Bookmark, Check, Columns2, Copy, Download, FileText, Trash2 } from 'lucide-react';
+import { Bookmark, Check, Columns2, FileText, Trash2 } from 'lucide-react';
 import {
-  controls,
+  scenes,
+  sceneDefaults,
   defaults,
   dialogExample,
   instructions,
@@ -14,6 +15,7 @@ import {
   type Scene,
 } from './model';
 import Stage from './Stage';
+import { Reference, Tabs } from './Reference';
 
 type Notify = (text: string) => void;
 type InfoPage = Scene | 'dialog';
@@ -29,7 +31,6 @@ function Docs({
   config: Config;
   notify: Notify;
 }) {
-  const code = useRef<HTMLPreElement>(null);
   if (tab === '사용 원칙')
     return (
       <ul className="rules">
@@ -45,43 +46,26 @@ function Docs({
         ? dialogExample
         : snippet(page, config)
       : instructions(page, config);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      notify('클립보드에 복사했습니다.');
-    } catch {
-      window.getSelection()?.selectAllChildren(code.current!);
-      notify('선택한 내용을 복사하세요.');
-    }
-  }
-  return (
-    <div className="docs">
-      <div className="actions">
-        <a download href={import.meta.env.BASE_URL + file}>
-          <Download />
-          {file}
-        </a>
-        <button onClick={copy}>
-          <Copy />
-          {tab} 복사
-        </button>
-      </div>
-      <pre ref={code} tabIndex={0}>
-        {text}
-      </pre>
-    </div>
-  );
+  return <Reference file={file} tab={tab} text={text} notify={notify} />;
 }
 
-function Settings({ config, change }: { config: Config; change: (c: Config) => void }) {
+function Settings({
+  scene,
+  config,
+  change,
+}: {
+  scene: Scene;
+  config: Config;
+  change: (c: Config) => void;
+}) {
   return (
     <div className="settings">
-      {controls.map(({ key, label, min, max, step, unit, scale }) => {
+      {scenes[scene].controls.map(({ key, label, min, max, step, unit, scale }) => {
         const value = config[key];
         function commit(el: HTMLInputElement) {
           const raw = el.valueAsNumber;
           const next = Number.isFinite(raw)
-            ? Math.min(max, Math.max(min, Math.round((raw * scale) / step) * step))
+            ? Math.min(max, Math.max(min, min + Math.round((raw * scale - min) / step) * step))
             : value;
           el.value = String(next / scale);
           if (next !== value) change({ ...config, [key]: next });
@@ -134,26 +118,19 @@ function Settings({ config, change }: { config: Config; change: (c: Config) => v
           <option value="instant">즉시 복귀</option>
         </select>
       </div>
-    </div>
-  );
-}
-
-function Tabs({
-  tab,
-  setTab,
-  dialog = false,
-}: {
-  tab: string;
-  setTab: (t: string) => void;
-  dialog?: boolean;
-}) {
-  return (
-    <div className="tabs">
-      {[...(dialog ? [] : ['동작 설정']), '사용 원칙', '코드', 'AI 지침'].map((t) => (
-        <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>
-          {t}
-        </button>
-      ))}
+      {scene === 'delete/4' && (
+        <div className="setting">
+          <label htmlFor="tint">색상 변화</label>
+          <select
+            id="tint"
+            value={config.tint}
+            onChange={(e) => change({ ...config, tint: e.target.value as Config['tint'] })}
+          >
+            <option value="on">점점 붉게</option>
+            <option value="off">처음 색상 유지</option>
+          </select>
+        </div>
+      )}
     </div>
   );
 }
@@ -164,6 +141,7 @@ export function Workbench({ scene, notify }: { scene: Scene; notify: Notify }) {
   const [tab, setTab] = useState('동작 설정');
   const compare = configs.length === 2;
   const config = configs[active];
+  const variant = scenes[scene].variant;
   function toggle() {
     if (compare) {
       setConfigs([config]);
@@ -173,8 +151,21 @@ export function Workbench({ scene, notify }: { scene: Scene; notify: Notify }) {
         config,
         {
           ...config,
-          duration: config.duration === 1200 ? 1800 : 1200,
-          amplitude: config.amplitude === 8 ? 4 : 8,
+          duration:
+            variant === 'last-thread'
+              ? config.duration === 4000
+                ? 3000
+                : 4000
+              : config.duration === 1200
+                ? 1800
+                : 1200,
+          ...(variant === 'unravel'
+            ? { slack: config.slack === 4 ? 12 : 4 }
+            : variant === 'shred'
+              ? { strips: config.strips === 8 ? 16 : 8 }
+              : variant === 'last-thread'
+                ? { strands: config.strands === 9 ? 5 : 9 }
+                : { amplitude: config.amplitude === 8 ? 4 : 8 }),
         },
       ]);
       select(1);
@@ -194,7 +185,7 @@ export function Workbench({ scene, notify }: { scene: Scene; notify: Notify }) {
   }
   return (
     <>
-      <div className="headline">
+      <div className={scene === 'fill' ? 'headline' : 'headline variant-title'}>
         <h1>{pages[scene].title}</h1>
         <div className="actions">
           <button className="outline" aria-pressed={compare} onClick={toggle}>
@@ -211,10 +202,10 @@ export function Workbench({ scene, notify }: { scene: Scene; notify: Notify }) {
       <Tabs tab={tab} setTab={setTab} />
       {tab === '동작 설정' ? (
         <>
-          <Settings key={active} config={config} change={change} />
+          <Settings key={active} scene={scene} config={config} change={change} />
           <div className="restore">
             <button onClick={() => change(saved(scene))}>저장한 설정 불러오기</button>
-            <button onClick={() => change(defaults)}>기본값으로</button>
+            <button onClick={() => change(sceneDefaults(scene))}>기본값으로</button>
           </div>
         </>
       ) : (
@@ -258,7 +249,7 @@ export function DialogDemo({ notify }: { notify: Notify }) {
           {createElement('gc-file-dialog', { ref: dialog })}
         </div>
       </div>
-      <Tabs tab={tab} setTab={setTab} dialog />
+      <Tabs tab={tab} setTab={setTab} settings={false} />
       <Docs page="dialog" tab={tab} config={defaults} notify={notify} />
     </>
   );

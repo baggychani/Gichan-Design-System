@@ -1,8 +1,11 @@
 import { createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Grid2X2, Maximize, Minimize, Pause, Play, RotateCcw } from 'lucide-react';
-import type { Config, Scene } from './model';
+import { attributes, type Config, type Scene } from './model';
 
-type DemoButton = HTMLElement & { preview: (p: number, elapsed: number) => void; reset: () => void };
+type DemoButton = HTMLElement & {
+  preview: (p: number, elapsed: number, variation: number) => void;
+  reset: () => void;
+};
 type Mode = 'idle' | 'playing' | 'held' | 'complete' | 'cancelled';
 type Props = { scene: Scene; configs: Config[]; active: number; select: (n: number) => void };
 export default function Stage({ scene, configs, active, select }: Props) {
@@ -14,9 +17,15 @@ export default function Stage({ scene, configs, active, select }: Props) {
   const timeline = useRef<HTMLInputElement>(null);
   const time = useRef<HTMLOutputElement>(null);
   const clock = useRef(0);
+  const variation = useRef(0);
   const frame = useRef(0);
   const comparing = configs.length > 1;
   const total = Math.max(...configs.map((c) => c.duration));
+  // The shredder starts as an intact sheet. Its cutter only appears in motion.
+  const poster =
+    scene === 'delete/4'
+      ? Math.min(...configs.map((c) => c.duration)) * 0.64
+      : total * (scene === 'delete/2' ? 0.64 : scene === 'delete/3' ? 0 : 0.44);
   const stop = () => cancelAnimationFrame(frame.current);
 
   function draw(t: number, skip = -1) {
@@ -28,7 +37,7 @@ export default function Stage({ scene, configs, active, select }: Props) {
     slider.setAttribute('aria-valuetext', (ms / 1000).toFixed(2) + '초');
     time.current!.value = (ms / 1000).toFixed(1) + 's';
     canvas.current!.querySelectorAll<DemoButton>('gc-delete-button').forEach((el, i) => {
-      if (i !== skip) el.preview(Math.min(1, ms / configs[i].duration), ms);
+      if (i !== skip) el.preview(Math.min(1, ms / configs[i].duration), ms, variation.current);
     });
   }
 
@@ -39,8 +48,10 @@ export default function Stage({ scene, configs, active, select }: Props) {
     elements.forEach((el, i) => {
       el.addEventListener(
         'gc-start',
-        () => {
+        (e) => {
           stop();
+          // A and B share the same fall pattern, even when one is pressed directly.
+          variation.current = (e as CustomEvent).detail.variation ?? 0;
           elements.forEach((other) => {
             if (other !== el) other.reset();
           });
@@ -61,13 +72,13 @@ export default function Stage({ scene, configs, active, select }: Props) {
       el.addEventListener('gc-cancel', () => setMode('cancelled'), opt);
     });
     setMode('idle');
-    draw(total * 0.44);
+    draw(poster);
     return () => {
       stop();
       life.abort();
       elements.forEach((el) => el.reset());
     };
-  }, [configs, scene, total]);
+  }, [configs, scene, total, poster]);
 
   useEffect(() => {
     if (!large) return;
@@ -90,9 +101,8 @@ export default function Stage({ scene, configs, active, select }: Props) {
       setMode('idle');
       return;
     }
-    seek(
-      clock.current >= total || mode !== 'idle' || clock.current === total * 0.44 ? 0 : clock.current,
-    );
+    seek(clock.current >= total || mode !== 'idle' || clock.current === poster ? 0 : clock.current);
+    if (scene === 'delete/3' && clock.current === 0) variation.current = Math.random();
     const from = performance.now() - clock.current;
     setMode('playing');
     function tick(now: number) {
@@ -103,7 +113,7 @@ export default function Stage({ scene, configs, active, select }: Props) {
     frame.current = requestAnimationFrame(tick);
   }
   return (
-    <div className={'stage' + (large ? ' expanded' : '')}>
+    <div className={'stage' + (large ? ' expanded gc-scroll' : '')}>
       <div ref={canvas} className={'canvas' + (grid ? ' grid' : '') + (comparing ? ' comparing' : '')}>
         <div className="tools">
           <button
@@ -129,15 +139,12 @@ export default function Stage({ scene, configs, active, select }: Props) {
                 {i ? 'B' : 'A'} · {c.duration / 1000}초{active === i ? ' 편집 중' : ' 편집'}
               </button>
             )}
-            {createElement('gc-delete-button', {
-              ...c,
-              'motion-only': scene === 'fill' ? '' : undefined,
-            })}
+            {createElement('gc-delete-button', attributes(scene, c))}
             <div className="hint" role="status">
               {i === actor && mode === 'complete'
-                ? scene === 'delete'
-                  ? '✓ 삭제 동작 완료 · 데모'
-                  : '✓ 채우기 완료'
+                ? scene === 'fill'
+                  ? '✓ 채우기 완료'
+                  : '✓ 삭제 동작 완료 · 데모'
                 : i === actor && mode === 'cancelled'
                   ? '취소되었습니다'
                   : mode === 'playing'

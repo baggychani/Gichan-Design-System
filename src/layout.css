@@ -7,7 +7,7 @@ aside {
   display: flex;
   flex-direction: column;
   padding: 0 12px;
-  overflow: auto;
+  overflow-x: hidden;
   z-index: 4;
 }
 .shade {
@@ -90,6 +90,7 @@ nav h2 {
   font-weight: 680;
 }
 nav a,
+nav .family,
 .github {
   border-radius: 9px;
   padding: 0 0.75em;
@@ -99,6 +100,30 @@ nav a,
   margin: 0.08em 0;
   font-weight: 560;
 }
+nav .family {
+  justify-content: flex-start;
+}
+nav .family svg:last-child {
+  margin-left: auto;
+  width: 1em;
+}
+nav .family[aria-expanded='false'] svg:last-child {
+  transform: rotate(-90deg);
+}
+nav .family:disabled {
+  cursor: default;
+}
+nav .variants {
+  margin: 2px 0 6px 18px;
+  padding-left: 7px;
+  border-left: 1px solid var(--line);
+}
+nav .variants a {
+  padding-inline: 10px;
+  white-space: nowrap;
+  letter-spacing: -0.03em;
+}
+nav .family:hover,
 nav a:hover,
 .github:hover {
   background: var(--surface);
@@ -145,7 +170,7 @@ header button:first-child {
   gap: 0.72em;
   color: var(--sub);
 }
-.crumb span {
+.crumb span[aria-hidden] {
   color: var(--sub);
   opacity: 0.62;
 }
@@ -223,12 +248,19 @@ gc-delete-button {
   --gc-edge: 0.075em;
   --gc-radius: 0.46em;
 }
+gc-delete-button:not([motion-only]) {
+  font-size: clamp(20px, 1.6vw, 23px);
+}
 .hint {
   position: absolute;
   top: calc(100% + 1.4em);
   width: 100%;
   font-size: var(--small);
   color: var(--sub);
+}
+gc-delete-button[variant="shred"] + .hint {
+  /* Leave room for the falling paper at both normal and enlarged sizes. */
+  top: 195%;
 }
 .comparing .sample {
   width: 50%;
@@ -271,7 +303,7 @@ gc-delete-button {
 .expanded:not(:has(.comparing)) gc-delete-button {
   font-size: 30px;
 }
-body:has(.expanded) {
+html:has(.expanded) {
   overflow: hidden;
 }
 .transport {
@@ -373,7 +405,7 @@ p {
   margin: 0.55em 0;
 }
 pre {
-  overflow: auto;
+  overflow-x: auto;
   background: var(--rail);
   padding: 1.5em;
   font-size: 0.82em;
@@ -478,6 +510,14 @@ pre {
   }
 }
 @media (max-width: 600px) {
+  .crumb-group {
+    display: none;
+  }
+  .crumb {
+    flex-wrap: wrap;
+    gap: 0.3em;
+    font-size: var(--caption);
+  }
   :root {
     --gutter: 16px;
   }
@@ -559,6 +599,13 @@ pre {
     justify-content: space-between;
   }
 }
+@media (max-width: 520px) {
+  .variant-title {
+    align-items: start;
+    flex-direction: column;
+    gap: 14px;
+  }
+}
 @media (max-width: 420px) {
   .actions button svg {
     display: none;
@@ -582,14 +629,10 @@ pre {
   .setting {
     gap: 0.65em;
   }
-
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .canvas {
     height: 230px;
-  }
-  .expanded {
-    overflow: auto;
   }
   .expanded:not(:has(.comparing)) gc-delete-button {
     font-size: 24px;
@@ -610,4 +653,52 @@ pre {
   .shell.open .shade {
     background: #0d14384a;
   }
+}
+.principle {
+  margin: 0 0 1.4em;
+}
+.scroll-example {
+  padding: 1.25em;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.scroll-controls,
+.scroll-example ol {
+  max-width: 36rem;
+  margin: 0 auto;
+}
+.scroll-controls,
+.scroll-example li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scroll-controls button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0.5em 0.85em;
+  font-size: var(--small);
+}
+.scroll-controls button:hover {
+  background: var(--soft);
+}
+.scroll-example ol {
+  height: 10rem;
+  margin-top: 0.8em;
+  padding: 0 1em;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.scroll-example li {
+  min-height: 3rem;
+  border-bottom: 1px solid var(--soft);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+.scroll-example li span + span {
+  color: var(--sub);
 }
