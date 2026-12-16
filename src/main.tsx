@@ -17,10 +17,11 @@ const colors = [
   ['--gc-danger', '삭제 텍스트'],
 ];
 const sizes = [
-  ['제목', '36px', 800],
-  ['소제목', '24px', 700],
-  ['본문', '17px', 500],
-  ['설명', '15px', 450],
+  ['제목', '--title', 750],
+  ['소제목', '--subtitle', 700],
+  ['본문', '--body', 500],
+  ['메뉴', '--small', 560],
+  ['설명', '--caption', 450],
 ] as const;
 
 function Basics({ page, notify }: { page: Page; notify: (text: string) => void }) {
@@ -58,9 +59,9 @@ function Basics({ page, notify }: { page: Page; notify: (text: string) => void }
           <p>Pretendard Variable</p>
           {sizes.map(([name, size, weight]) => (
             <div className="token" key={name}>
-              <span style={{ fontSize: size, fontWeight: weight }}>{name} 가나다 Aa 123</span>
+              <span style={{ fontSize: `var(${size})`, fontWeight: weight }}>{name} 가나다 Aa 123</span>
               <b>
-                {size} · {weight}
+                {getComputedStyle(document.documentElement).getPropertyValue(size).trim()} · {weight}
               </b>
             </div>
           ))}

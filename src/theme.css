@@ -18,10 +18,13 @@
   --gc-line: var(--line);
   --gc-accent: var(--accent);
   --gc-focus: var(--accent);
-  --rail-width: clamp(238px, 18.75vw, 296px);
+  --rail-width: 224px;
   --gutter: clamp(26px, 2.1vw, 42px);
-  --small: clamp(15px, 1.25vw, 19px);
-  --body: clamp(16px, 1.36vw, 21px);
+  --title: 26px;
+  --subtitle: 18px;
+  --small: 14px;
+  --caption: 13px;
+  --body: 15px;
   font-family: 'Pretendard Variable', system-ui, sans-serif;
   font-size: var(--body);
   color: var(--text);
